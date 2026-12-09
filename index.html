@@ -168,10 +168,10 @@ if(mode==='CHEQUE'){ ref=document.getElementById('fChequeNo').value.trim(); if(!
 const debit=parseFloat(document.getElementById('fDebit').value)||0; const credit=parseFloat(document.getElementById('fCredit').value)||0;
 const date=document.getElementById('fDate').value||new Date().toISOString().slice(0,10);
 // Double Entry Block - Same Party + Same Cheque + Same Amount
-const {data: dup} = await supabaseClient.from('ledger').select('id').eq('party', party).eq('ref', ref).eq('debit', debit).eq('credit', credit).limit(1);
+const {data: dup} = await supabaseClient.from('ledger').select('id').eq('party', party).eq('date', date).eq('debit', debit).eq('credit', credit).or('cheque_no.eq.'+ref+',tid.eq.'+ref).limit(1);
 if(dup && dup.length>0){ alert('This Cheque / Ref Already Entered!'); return; }
 isSaving = true;
-const {error}= await supabaseClient.from('ledger').insert([{date: date, party: party, debit: debit, credit: credit, ref: ref, type: mode}]);
+const {error}= await supabaseClient.from('ledger').insert([{date: date, party: party, debit: debit, credit: credit, cheque_no: mode==='CHEQUE'?ref:'', tid: mode==='ONLINE'?ref:''}]);
 isSaving = false;
 if(error){ alert('Error: '+error.message); }
 else{ document.getElementById('saveMsg').classList.remove('hidden'); setTimeout(()=>document.getElementById('saveMsg').classList.add('hidden'), 3000); loadFromCloud(); }
