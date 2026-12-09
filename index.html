@@ -157,15 +157,24 @@ async function addParty(){
   document.getElementById('newPartyName').value=''; document.getElementById('newPartyPhone').value=''; document.getElementById('newPartyBalance').value='';
   document.getElementById('addPartyMsg').classList.remove('hidden'); setTimeout(()=>document.getElementById('addPartyMsg').classList.add('hidden'),2500); loadFromCloud();
 }
+let isSaving = false;
 async function saveEntry(){
-  const party=document.getElementById('fParty').value; if(!party){ alert('Please Select Party'); return; }
-  const mode=document.getElementById('fMode').value; let ref='';
-  if(mode==='CASH'){ ref=document.getElementById('fPerson').value.trim(); if(!ref){ alert('Enter Receiver Name'); return; } }
-  if(mode==='ONLINE'){ ref=document.getElementById('fTid').value.trim(); if(!ref){ alert('Enter TID'); return; } }
-  if(mode==='CHEQUE'){ ref=document.getElementById('fChequeNo').value.trim(); if(!ref){ alert('Enter Cheque Number'); return; } }
-  const debit=parseFloat(document.getElementById('fDebit').value)||0; const credit=parseFloat(document.getElementById('fCredit').value)||0; if(debit===0 && credit===0){ alert('Enter DEBIT or CREDIT'); return; }
-  await supabaseClient.from('ledger').insert([{date:document.getElementById('fDate').value||new Date().toISOString().slice(0,10), party, phone:document.getElementById('fPhone').value, bill:document.getElementById('fBill').value.trim()||'-', mode, ref_no:ref, type:document.getElementById('fType').value, debit, credit, due_date:document.getElementById('fDue').value||'-', details:document.getElementById('fDetails').value.trim()||'-', proof:proofData}]);
-  document.getElementById('saveMsg').classList.remove('hidden'); setTimeout(()=>document.getElementById('saveMsg').classList.add('hidden'),2500); clearForm(); loadFromCloud();
+if(isSaving){ alert('Please wait - Entry is saving...'); return; }
+const party=document.getElementById('fParty').value; if(!party){ alert('Please Select Party'); return; }
+const mode=document.getElementById('fMode').value; let ref='';
+if(mode==='CASH'){ ref=document.getElementById('fRef').value.trim(); if(!ref){ alert('Enter Receiver Name'); return; } }
+if(mode==='ONLINE'){ ref=document.getElementById('fTid').value.trim(); if(!ref){ alert('Enter TID'); return; } }
+if(mode==='CHEQUE'){ ref=document.getElementById('fChequeNo').value.trim(); if(!ref){ alert('Enter Cheque No'); return; } }
+const debit=parseFloat(document.getElementById('fDebit').value)||0; const credit=parseFloat(document.getElementById('fCredit').value)||0;
+const date=document.getElementById('fDate').value||new Date().toISOString().slice(0,10);
+// Double Entry Block - Same Party + Same Cheque + Same Amount
+const {data: dup} = await supabaseClient.from('ledger').select('id').eq('party', party).eq('ref', ref).eq('debit', debit).eq('credit', credit).limit(1);
+if(dup && dup.length>0){ alert('This Cheque / Ref Already Entered!'); return; }
+isSaving = true;
+const {error}= await supabaseClient.from('ledger').insert([{date: date, party: party, debit: debit, credit: credit, ref: ref, type: mode}]);
+isSaving = false;
+if(error){ alert('Error: '+error.message); }
+else{ document.getElementById('saveMsg').classList.remove('hidden'); setTimeout(()=>document.getElementById('saveMsg').classList.add('hidden'), 3000); loadFromCloud(); }
 }
 async function deleteParty(nameFromList){
   if(currentRole==='boss'){ alert('Boss View Only'); return; }
