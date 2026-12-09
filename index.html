@@ -103,7 +103,6 @@ const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
         <div class="flex justify-between mt-4 pt-4 border-t text-sm font-bold"><span>Total <span id="countLabel">0</span> entries</span><span>Debit: <span id="totalDebit" class="text-red-600">Rs 0</span> | Credit: <span id="totalCredit" class="text-emerald-600">Rs 0</span></span></div>
       </div>
 document.getElementById('printBody').innerHTML=list.map(e=>{ running+=e.debit-e.credit; return `<tr class="border-b"><td class="px-2 py-1.5">${e.date}</td><td class="px-2 py-1.5">${e.bill||'-'}</td><td class="px-2 py-1.5 text-center">${e.cheque_no?'CHEQUE':e.tid?'ONLINE':e.mode||'-'}</td><td class="px-2 py-1.5 text-center">${e.cheque_no||e.tid||e.ref||'-'}</td><td class="px-2 py-1.5 text-right">${e.debit.toLocaleString()}</td><td class="px-2 py-1.5 text-right">${e.credit.toLocaleString()}</td><td class="px-2 py-1.5 text-right">${running.toLocaleString()}</td><td class="px-2 py-1.5">${e.details||'-'}</td></tr>`; }).join('');
-    </div>
   </main>
 </div>
 <script>
