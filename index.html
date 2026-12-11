@@ -197,9 +197,27 @@ function printSelectedParty(){
   const sel=document.getElementById('filterParty').value;
   const list=entries.filter(e=> sel==='ALL' || e.party===sel);
   if(!list.length){ alert('No entries to print'); return; }
-  let html='<h2 style="text-align:center">NAFEES FABRICS INTERNATIONAL</h2><h3 style="text-align:center">Ledger - '+sel+'</h3><table border="1" style="width:100%;border-collapse:collapse;font-size:12px"><tr><th>Date</th><th>Party</th><th>Bill</th><th>Mode</th><th>Ref</th><th>Type</th><th>Debit</th><th>Credit</th></tr>';
+  let totalCash=0, totalOnline=0, totalCheque=0, totalDebit=0, totalCredit=0;
+  list.forEach(e=>{
+    totalDebit+=Number(e.debit)||0; totalCredit+=Number(e.credit)||0;
+    let paid = (Number(e.credit)||0);
+    if(e.mode==='CASH') totalCash+=paid;
+    else if(e.mode==='ONLINE') totalOnline+=paid;
+    else if(e.mode==='CHEQUE') totalCheque+=paid;
+  });
+  let remaining = totalDebit - totalCredit;
+  let html='<div style="font-family:sans-serif;padding:20px">';
+  html+='<h2 style="text-align:center;margin:0">NAFEES FABRICS INTERNATIONAL</h2><p style="text-align:center">Party Ledger - '+sel+'</p><hr>';
+  html+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin:15px 0">';
+  html+='<div style="border:1px solid #ddd;padding:12px;flex:1"><b>CASH Payment</b><br>Rs '+totalCash.toLocaleString()+'</div>';
+  html+='<div style="border:1px solid #ddd;padding:12px;flex:1"><b>ONLINE Payment</b><br>Rs '+totalOnline.toLocaleString()+'</div>';
+  html+='<div style="border:1px solid #ddd;padding:12px;flex:1"><b>CHEQUE Payment</b><br>Rs '+totalCheque.toLocaleString()+'</div>';
+  html+='<div style="border:1px solid #000;padding:12px;flex:1;background:#fef3c7"><b>REMAINING</b><br>Rs '+remaining.toLocaleString()+'</div>';
+  html+='</div>';
+  html+='<p><b>Total Debit:</b> Rs '+totalDebit.toLocaleString()+' | <b>Total Credit / Paid:</b> Rs '+totalCredit.toLocaleString()+' | <b>Remaining:</b> Rs '+remaining.toLocaleString()+'</p>';
+  html+='<table border="1" style="width:100%;border-collapse:collapse;font-size:12px"><tr><th>Date</th><th>Party</th><th>Bill</th><th>Mode</th><th>Ref</th><th>Type</th><th>Debit</th><th>Credit</th></tr>';
   list.forEach(e=>{ html+='<tr><td>'+(e.date||'-')+'</td><td>'+e.party+'</td><td>'+(e.bill||'-')+'</td><td>'+(e.mode||'-')+'</td><td>'+(e.ref||'-')+'</td><td>'+(e.type||'-')+'</td><td>'+e.debit+'</td><td>'+e.credit+'</td></tr>'; });
-  html+='</table>';
+  html+='</table><p style="margin-top:20px;text-align:center">--- End of Ledger ---</p></div>';
   const w=window.open('','_blank'); w.document.write(html); w.document.close(); w.print();
 }
 function render(){
