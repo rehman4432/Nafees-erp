@@ -104,6 +104,7 @@ const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       </div>
   </main>
 </div>
+<div id="printArea" style="display:none"></div>
 <script>
 let parties = []; let entries = []; let currentTab='PAYABLE'; let currentRole='manager'; let proofData='';
 document.getElementById('fDate').value=new Date().toISOString().slice(0,10);
@@ -112,11 +113,12 @@ async function loadFromCloud(){
     const { data: p } = await supabaseClient.from('parties').select('*').order('id',{ascending:true});
     const { data: l } = await supabaseClient.from('ledger').select('*').order('id',{ascending:false});
     if(p) parties = p.map(x=>({name:x.name, phone:x.phone, type:x.type, opening:x.opening}));
-    if(l) entries = l.map(x=>({id:x.id, date:x.date, party:x.party, phone:x.phone, bill:x.bill, mode:x.mode, ref:x.ref_no, type:x.type, debit:Number(x.debit)||0, credit:Number(x.credit)||0, due:x.due_date, details:x.details, proof:x.proof||''}));
+    if(l) entries = l.map(x=>({id:x.id, date:x.date||'-', party:x.party||'-', phone:x.phone||'', bill:x.bill||'-', mode:x.mode||(x.cheque_no?'CHEQUE':x.tid?'ONLINE':'CASH'), ref:x.ref_no||x.cheque_no||x.tid||'-', type:x.type||'-', debit:Number(x.debit)||0, credit:Number(x.credit)||0, due:x.due_date, details:x.details||'', proof:x.proof||''}));
     document.getElementById('syncStatus').textContent='Connected To Cloud • '+entries.length+' Entries';
     render();
   }catch(e){ console.log(e); }
-  async function downloadBackup(){
+}
+async function downloadBackup(){
   const p = await supabaseClient.from('parties').select('*');
   const l = await supabaseClient.from('ledger').select('*');
   const data = { date: new Date().toISOString(), parties: p.data || [], ledger: l.data || [] };
@@ -127,7 +129,6 @@ async function loadFromCloud(){
   a.click();
   alert('Backup Download Ho Gaya!');
 }
-
 async function restoreBackup(event){
   const file = event.target.files[0];
   if(!file) return;
@@ -145,7 +146,6 @@ async function restoreBackup(event){
   alert('Backup Wapis Aa Gaya! Page Refresh Karo');
   location.reload();
 }
-}
 async function addParty(){
   const n=document.getElementById('newPartyName').value.trim(); const ph=document.getElementById('newPartyPhone').value.trim(); const type=document.getElementById('newPartyType').value; const bal=parseFloat(document.getElementById('newPartyBalance').value)||0;
   if(!n){ alert('Please Enter Party Name'); return; }
@@ -160,16 +160,13 @@ async function saveEntry(){
 if(isSaving){ alert('Please wait - Entry is saving...'); return; }
 const party=document.getElementById('fParty').value; if(!party){ alert('Please Select Party'); return; }
 const mode=document.getElementById('fMode').value; let ref='';
-if(mode==='CASH'){ ref=document.getElementById('fRef').value.trim(); if(!ref){ alert('Enter Receiver Name'); return; } }
+if(mode==='CASH'){ ref=document.getElementById('fPerson').value.trim(); if(!ref){ alert('Enter Receiver Name'); return; } }
 if(mode==='ONLINE'){ ref=document.getElementById('fTid').value.trim(); if(!ref){ alert('Enter TID'); return; } }
 if(mode==='CHEQUE'){ ref=document.getElementById('fChequeNo').value.trim(); if(!ref){ alert('Enter Cheque No'); return; } }
 const debit=parseFloat(document.getElementById('fDebit').value)||0; const credit=parseFloat(document.getElementById('fCredit').value)||0;
 const date=document.getElementById('fDate').value||new Date().toISOString().slice(0,10);
-// Double Entry Block - Same Party + Same Cheque + Same Amount
-const {data: dup} = await supabaseClient.from('ledger').select('id').eq('party', party).eq('date', date).eq('debit', debit).eq('credit', credit).or('cheque_no.eq.'+ref+',tid.eq.'+ref).limit(1);
-if(dup && dup.length>0){ alert('This Cheque / Ref Already Entered!'); return; }
 isSaving = true;
-const {error}= await supabaseClient.from('ledger').insert([{date: date, party: party, debit: debit, credit: credit, cheque_no: mode==='CHEQUE'?ref:'', tid: mode==='ONLINE'?ref:''}]);
+const {error}= await supabaseClient.from('ledger').insert([{date:date, party:party, phone:document.getElementById('fPhone').value||'', bill:document.getElementById('fBill').value||'-', mode:mode, ref_no:ref, type:document.getElementById('fType').value, debit:debit, credit:credit, due_date:document.getElementById('fDue').value||null, details:document.getElementById('fDetails').value||'', proof:proofData||''}]);
 isSaving = false;
 if(error){ alert('Error: '+error.message); }
 else{ document.getElementById('saveMsg').classList.remove('hidden'); setTimeout(()=>document.getElementById('saveMsg').classList.add('hidden'), 3000); loadFromCloud(); }
@@ -183,6 +180,7 @@ async function deleteParty(nameFromList){
   loadFromCloud();
 }
 async function deleteSingleEntry(id){ if(currentRole==='boss'){ alert('Boss View Only'); return; } if(confirm('Delete This Entry?')){ await supabaseClient.from('ledger').delete().eq('id', id); loadFromCloud(); } }
+function deleteEntry(id){ return deleteSingleEntry(id); }
 function login(){ const u=document.getElementById('username').value.trim(); const p=document.getElementById('password').value.trim(); if(u==='admin'&&p==='1234'){ currentRole='manager'; localStorage.setItem('nafees_login','manager'); showApp('Manager'); } else if(u==='boss'&&p==='boss123'){ currentRole='boss'; localStorage.setItem('nafees_login','boss'); showApp('Boss - View Only'); } else document.getElementById('loginError').classList.remove('hidden'); }
 function showApp(role){ document.getElementById('loginPage').classList.add('hidden'); document.getElementById('app').classList.remove('hidden'); document.getElementById('userLabel').textContent=role+' - '+new Date().toISOString().slice(0,10); if(role.includes('Boss')){ document.getElementById('entryFormBox').style.display='none'; } loadFromCloud(); setInterval(loadFromCloud, 5000); }
 function logout(){ localStorage.removeItem('nafees_login'); location.reload(); }
@@ -195,7 +193,15 @@ function clearForm(){ ['fParty','fBill','fPerson','fTid','fChequeNo','fDebit','f
 function selectPartyFromList(name, type){ document.getElementById('filterParty').value=name; setTab(type); render(); }
 function clearFilter(){ document.getElementById('filterParty').value='ALL'; setTab('ALL'); render(); }
 function setTab(t){ currentTab=t; ['PAYABLE','RECEIVABLE','ALL'].forEach(x=>{ document.getElementById('tab'+x.charAt(0)+x.slice(1).toLowerCase()).className = t===x ? 'bg-[#0f2a44] text-white px-5 py-2 rounded-lg text-xs font-extrabold' : 'bg-white border px-5 py-2 rounded-lg text-xs font-extrabold'; }); render(); }
-rows += `<tr class="border-b"><td class="px-2 py-1.5">${e.date}</td><td class="px-2 py-1.5">${e.party}</td><td class="px-2 py-1.5">${e.bill||'-'}</td><td class="px-2 py-1.5 text-center">${e.cheque_no?'CHEQUE':e.tid?'ONLINE':e.mode||'-'}</td><td class="px-2 py-1.5 text-center">${e.cheque_no||e.tid||e.ref||'-'}</td><td class="px-2 py-1.5 text-center">${e.type||'-'}</td><td class="px-2 py-1.5 text-right">${e.debit.toLocaleString()}</td><td class="px-2 py-1.5 text-right">${e.credit.toLocaleString()}</td><td class="px-2 py-1.5">${e.due_date||'-'}</td><td class="px-2 py-1.5">${e.details||'-'}</td><td class="px-2 py-1.5">${e.proof?`<a href="${e.proof}" target="_blank" class="text-blue-600 underline">View</a>`:'-'}</td><td class="px-2 py-1.5"><button onclick="deleteEntry(${e.id})" class="text-red-600">Delete</button></td></tr>`;
+function printSelectedParty(){
+  const sel=document.getElementById('filterParty').value;
+  const list=entries.filter(e=> sel==='ALL' || e.party===sel);
+  if(!list.length){ alert('No entries to print'); return; }
+  let html='<h2 style="text-align:center">NAFEES FABRICS INTERNATIONAL</h2><h3 style="text-align:center">Ledger - '+sel+'</h3><table border="1" style="width:100%;border-collapse:collapse;font-size:12px"><tr><th>Date</th><th>Party</th><th>Bill</th><th>Mode</th><th>Ref</th><th>Type</th><th>Debit</th><th>Credit</th></tr>';
+  list.forEach(e=>{ html+='<tr><td>'+(e.date||'-')+'</td><td>'+e.party+'</td><td>'+(e.bill||'-')+'</td><td>'+(e.mode||'-')+'</td><td>'+(e.ref||'-')+'</td><td>'+(e.type||'-')+'</td><td>'+e.debit+'</td><td>'+e.credit+'</td></tr>'; });
+  html+='</table>';
+  const w=window.open('','_blank'); w.document.write(html); w.document.close(); w.print();
+}
 function render(){
   let partySel=document.getElementById('fParty'); let savedParty=partySel.value; partySel.innerHTML='<option value="">-- Select Party --</option>'+parties.map(p=>`<option value="${p.name}">${p.name} - ${p.phone} (${p.type})</option>`).join(''); if(parties.find(p=>p.name===savedParty)) partySel.value=savedParty;
   let filter=document.getElementById('filterParty'); let cur=filter.value; filter.innerHTML='<option value="ALL">ALL PARTIES</option>'+parties.map(p=>`<option value="${p.name}">${p.name}</option>`).join(''); if(parties.find(p=>p.name===cur)) filter.value=cur;
@@ -216,7 +222,7 @@ function render(){
   document.getElementById('payableList').innerHTML=pEntries.map(([name,v])=>`<div class="flex justify-between items-center bg-red-50/50 p-3 rounded-xl border border-red-100"><div onclick="selectPartyFromList('${name}','PAYABLE')" class="cursor-pointer flex-1"><p class="font-bold text-[#0f2a44] text-sm">${name}</p><p class="text-[11px] text-slate-500">${v.phone||''} • Click To View</p></div><div class="text-right"><p class="font-extrabold text-red-600 text-sm">Rs ${v.bal.toLocaleString()}</p><button onclick="event.stopPropagation(); deleteParty('${name}')" class="text-[10px] bg-red-600 text-white px-2.5 py-1 rounded-lg font-bold mt-1">DELETE</button></div></div>`).join('');
   document.getElementById('receivableList').innerHTML=rEntries.map(([name,v])=>`<div class="flex justify-between items-center bg-emerald-50/50 p-3 rounded-xl border border-emerald-100"><div onclick="selectPartyFromList('${name}','RECEIVABLE')" class="cursor-pointer flex-1"><p class="font-bold text-[#0f2a44] text-sm">${name}</p><p class="text-[11px] text-slate-500">${v.phone||''} • Click To View</p></div><div class="text-right"><p class="font-extrabold text-emerald-600 text-sm">Rs ${v.bal.toLocaleString()}</p><button onclick="event.stopPropagation(); deleteParty('${name}')" class="text-[10px] bg-red-600 text-white px-2.5 py-1 rounded-lg font-bold mt-1">DELETE</button></div></div>`).join('');
   document.getElementById('countLabel').textContent=list.length; document.getElementById('totalDebit').textContent='Rs '+list.reduce((s,e)=>s+e.debit,0).toLocaleString(); document.getElementById('totalCredit').textContent='Rs '+list.reduce((s,e)=>s+e.credit,0).toLocaleString(); document.getElementById('emptyState').style.display=list.length?'none':'block';
-  document.getElementById('ledgerBody').innerHTML=list.map(e=>`<tr class="border-t"><td class="px-3 py-3 whitespace-nowrap">${e.date}</td><td class="px-3 py-3"><p class="font-bold text-[#0f2a44]">${e.party}</p><p class="text-slate-400 text-xs">${e.phone||''}</p></td><td class="px-3 py-3 text-center">${e.bill}</td><td class="px-3 py-3 text-center"><span class="text-[11px] px-2 py-1 rounded-full bg-slate-100 font-bold">${e.mode}</span></td><td class="px-3 py-3 text-center text-xs font-bold">${e.ref||'-'}</td><td class="px-3 py-3 text-center"><span class="text-[11px] px-2.5 py-1 rounded-full font-bold ${e.type==='PAYABLE'?'bg-red-50 text-red-600':'bg-emerald-50 text-emerald-600'}">${e.type}</span></td><td class="px-3 py-3 text-right font-bold text-red-600">Rs ${e.debit.toLocaleString()}</td><td class="px-3 py-3 text-right font-bold text-emerald-600">Rs ${e.credit.toLocaleString()}</td><td class="px-3 py-3 text-center">${e.proof?`<a href="${e.proof}" target="_blank" class="text-blue-600 text-xs font-bold underline">View Proof</a>`:'-'}</td><td class="px-3 py-3 text-center">${currentRole==='boss'?'<span class="text-slate-400 text-xs">View Only</span>':`<button onclick="deleteSingleEntry(${e.id})" class="text-red-500 text-xs bg-red-50 px-3 py-1.5 rounded-lg font-bold">Delete</button>`}</td></tr>`).join('');
+  document.getElementById('ledgerBody').innerHTML=list.map(e=>`<tr class="border-t"><td class="px-3 py-3 whitespace-nowrap">${e.date||'-'}</td><td class="px-3 py-3"><p class="font-bold text-[#0f2a44]">${e.party}</p><p class="text-slate-400 text-xs">${e.phone||''}</p></td><td class="px-3 py-3 text-center">${e.bill||'-'}</td><td class="px-3 py-3 text-center"><span class="text-[11px] px-2 py-1 rounded-full bg-slate-100 font-bold">${e.mode||'-'}</span></td><td class="px-3 py-3 text-center text-xs font-bold">${e.ref||'-'}</td><td class="px-3 py-3 text-center"><span class="text-[11px] px-2.5 py-1 rounded-full font-bold ${e.type==='PAYABLE'?'bg-red-50 text-red-600':'bg-emerald-50 text-emerald-600'}">${e.type||'-'}</span></td><td class="px-3 py-3 text-right font-bold text-red-600">Rs ${e.debit.toLocaleString()}</td><td class="px-3 py-3 text-right font-bold text-emerald-600">Rs ${e.credit.toLocaleString()}</td><td class="px-3 py-3 text-center">${e.proof?`<a href="${e.proof}" target="_blank" class="text-blue-600 text-xs font-bold underline">View Proof</a>`:'-'}</td><td class="px-3 py-3 text-center">${currentRole==='boss'?'<span class="text-slate-400 text-xs">View Only</span>':`<button onclick="deleteSingleEntry(${e.id})" class="text-red-500 text-xs bg-red-50 px-3 py-1.5 rounded-lg font-bold">Delete</button>`}</td></tr>`).join('');
   let byParty={}; entries.forEach(e=>{ if(!byParty[e.party]) byParty[e.party]={total:0,paid:0,remaining:0,type:e.type}; byParty[e.party].total+=e.debit; byParty[e.party].paid+=e.credit; byParty[e.party].remaining+=e.debit-e.credit; });
   parties.forEach(p=>{ if(!byParty[p.name]) byParty[p.name]={total:0,paid:0,remaining:0,type:p.type}; });
   let pList=Object.entries(byParty); document.getElementById('partyEmpty').style.display=pList.length?'none':'block';
