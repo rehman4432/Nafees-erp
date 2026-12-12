@@ -160,10 +160,16 @@ async function saveEntry(){
 if(isSaving){ alert('Please wait - Entry is saving...'); return; }
 const party=document.getElementById('fParty').value; if(!party){ alert('Please Select Party'); return; }
 const mode=document.getElementById('fMode').value; let ref='';
-if(mode==='CASH'){ ref=document.getElementById('fPerson').value.trim(); if(!ref){ alert('Enter Receiver Name'); return; } }
-if(mode==='ONLINE'){ ref=document.getElementById('fTid').value.trim(); if(!ref){ alert('Enter TID'); return; } }
-if(mode==='CHEQUE'){ ref=document.getElementById('fChequeNo').value.trim(); if(!ref){ alert('Enter Cheque No'); return; } }
-const debit=parseFloat(document.getElementById('fDebit').value)||0; const credit=parseFloat(document.getElementById('fCredit').value)||0;
+const debitCheck=parseFloat(document.getElementById('fDebit').value)||0;
+const creditCheck=parseFloat(document.getElementById('fCredit').value)||0;
+if(creditCheck>0){
+  if(mode==='CASH'){ ref=document.getElementById('fPerson').value.trim(); if(!ref){ alert('Enter Receiver Name'); return; } }
+  if(mode==='ONLINE'){ ref=document.getElementById('fTid').value.trim(); if(!ref){ alert('Enter TID'); return; } }
+  if(mode==='CHEQUE'){ ref=document.getElementById('fChequeNo').value.trim(); if(!ref){ alert('Enter Cheque No'); return; } }
+} else {
+  ref = document.getElementById('fBill').value || '-';
+}
+const debit=debitCheck; const credit=creditCheck;
 const date=document.getElementById('fDate').value||new Date().toISOString().slice(0,10);
 isSaving = true;
 const {error}= await supabaseClient.from('ledger').insert([{date:date, party:party, phone:document.getElementById('fPhone').value||'', bill:document.getElementById('fBill').value||'-', mode:mode, ref_no:ref, type:document.getElementById('fType').value, debit:debit, credit:credit, due_date:document.getElementById('fDue').value||null, details:document.getElementById('fDetails').value||'', proof:proofData||''}]);
