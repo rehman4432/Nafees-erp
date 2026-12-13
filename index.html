@@ -184,7 +184,7 @@ return sameBill || sameRef;
 if(isDup){ alert('Duplicate Entry - This Entry Already Exists'); isSaving=false; return; }
 }
 // --- DUPLICATE BLOCK END ---
-const {error}= await supabaseClient.from('ledger').insert([{date:date, party:party, phone:document.getElementById('fPhone').value||'', bill:document.getElementById('fBill').value||'-', mode:mode, ref_no:ref, type:document.getElementById('fType').value, debit:debit, credit:credit, due_date:document.getElementById('fDue').value||null, details:document.getElementById('fDetails').value||'', proof:proofData||''}]);
+const {error}= await supabaseClient.from('ledger').insert([{date:date, party:party, phone:document.getElementById('fPhone').value||'', bill:document.getElementById('fBill').value||'-', mode:mode, ref_no:ref, type:document.getElementById('fType').value, debit:debitCheck, credit:creditCheck, due_date:document.getElementById('fDue').value||null, details:document.getElementById('fDetails').value||'', proof:proofData||''}]);
 isSaving = false;
 if(error){ alert('Error: '+error.message); }
 else{ document.getElementById('saveMsg').classList.remove('hidden'); setTimeout(()=>document.getElementById('saveMsg').classList.add('hidden'), 3000); loadFromCloud(); }
