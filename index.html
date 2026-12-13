@@ -161,16 +161,24 @@ const party=document.getElementById('fParty').value; if(!party){ alert('Please S
 const mode=document.getElementById('fMode').value; let ref='';
 const debitCheck=parseFloat(document.getElementById('fDebit').value)||0;
 const creditCheck=parseFloat(document.getElementById('fCredit').value)||0;
-if(creditCheck>0){
-  if(mode==='CASH'){ ref=document.getElementById('fPerson').value.trim(); if(!ref){ alert('Enter Receiver Name'); return; } }
-  if(mode==='ONLINE'){ ref=document.getElementById('fTid').value.trim(); if(!ref){ alert('Enter TID'); return; } }
-  if(mode==='CHEQUE'){ ref=document.getElementById('fChequeNo').value.trim(); if(!ref){ alert('Enter Cheque No'); return; } }
-} else {
-  ref = document.getElementById('fBill').value || '-';
-}
-const debit=debitCheck; const credit=creditCheck;
+if(mode==='CASH'){ ref=document.getElementById('fPerson').value.trim(); if(!ref){ alert('Enter Receiver Name'); return; } }
+if(mode==='ONLINE'){ ref=document.getElementById('fTid').value.trim(); if(!ref){ alert('Enter TID'); return; } }
+if(mode==='CHEQUE'){ ref=document.getElementById('fChequeNo').value.trim(); if(!ref){ alert('Enter Cheque No'); return; } }const debit=debitCheck; const credit=creditCheck;
 const date=document.getElementById('fDate').value||new Date().toISOString().slice(0,10);
 isSaving = true;
+// --- DUPLICATE BLOCK ---
+let bVal=document.getElementById('fBill').value.trim();
+let {data:dup}=await supabaseClient.from('ledger').select('*').eq('party',party);
+if(dup){
+let amt=(Number(debit)||0)+(Number(credit)||0);
+let isDup=dup.some(x=>{
+let sameBill=bVal && x.bill==bVal;
+let sameRef=x.ref_no==ref && x.date==date && (Number(x.debit)+Number(x.credit))==amt;
+return sameBill || sameRef;
+});
+if(isDup){ alert('Duplicate Entry - This Entry Already Exists'); isSaving=false; return; }
+}
+// --- DUPLICATE BLOCK END ---
 const {error}= await supabaseClient.from('ledger').insert([{date:date, party:party, phone:document.getElementById('fPhone').value||'', bill:document.getElementById('fBill').value||'-', mode:mode, ref_no:ref, type:document.getElementById('fType').value, debit:debit, credit:credit, due_date:document.getElementById('fDue').value||null, details:document.getElementById('fDetails').value||'', proof:proofData||''}]);
 isSaving = false;
 if(error){ alert('Error: '+error.message); }
@@ -223,9 +231,7 @@ function printSelectedParty(){
   html+='<p><b>Total Debit:</b> Rs '+totalDebit.toLocaleString()+' | <b>Total Credit / Paid:</b> Rs '+totalCredit.toLocaleString()+' | <b>Remaining:</b> Rs '+remaining.toLocaleString()+'</p>';
   html+='<table border="1" style="width:100%;border-collapse:collapse;font-size:12px"><tr><th>Date</th><th>Party</th><th>Bill</th><th>Mode</th><th>Ref</th><th>Type</th><th>Debit</th><th>Credit</th></tr>';
   list.forEach(e=>{ html+='<tr><td>'+(e.date||'-')+'</td><td>'+e.party+'</td><td>'+(e.bill||'-')+'</td><td>'+(e.mode||'-')+'</td><td>'+(e.ref||'-')+'</td><td>'+(e.type||'-')+'</td><td>'+e.debit+'</td><td>'+e.credit+'</td></tr>'; });
-  html+='</table><p style="margin-top:20px;text-align:center">--- End of Ledger ---</p></div>';
-  const w=window.open('','_blank'); w.document.write(html); w.document.close(); w.print();
-}
+html+='<tr style="background:#fef3c7;font-weight:800"><td colspan="5" style="text-align:right">TOTAL BALANCE</td><td><b>Rs '+totalDebit.toLocaleString()+'</b></td><td><b>Rs '+totalCredit.toLocaleString()+'</b></td><td><b>Rs '+remaining.toLocaleString()+'</b></td><td></td></tr></table><p style="margin-top:20px;text-align:center">--- End of Ledger ---</p></div>'; const w=window.open('','_blank'); w.document.write(html); w.document.close(); w.print();}
 function render(){
   let partySel=document.getElementById('fParty'); let savedParty=partySel.value; partySel.innerHTML='<option value="">-- Select Party --</option>'+parties.map(p=>`<option value="${p.name}">${p.name} - ${p.phone} (${p.type})</option>`).join(''); if(parties.find(p=>p.name===savedParty)) partySel.value=savedParty;
   let filter=document.getElementById('filterParty'); let cur=filter.value; filter.innerHTML='<option value="ALL">ALL PARTIES</option>'+parties.map(p=>`<option value="${p.name}">${p.name}</option>`).join(''); if(parties.find(p=>p.name===cur)) filter.value=cur;
