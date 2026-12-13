@@ -176,8 +176,7 @@ isSaving = true;
 let bVal=document.getElementById('fBill').value.trim();
 let {data:dup}=await supabaseClient.from('ledger').select('*').eq('party',party);
 if(dup){
-let amt=(Number(debit)||0)+(Number(credit)||0);
-let isDup=dup.some(x=>{
+let amt=(Number(debitCheck)||0)+(Number(creditCheck)||0);let isDup=dup.some(x=>{
 let sameBill=bVal && x.bill==bVal;
 let sameRef=x.ref_no==ref && x.date==date && (Number(x.debit)+Number(x.credit))==amt;
 return sameBill || sameRef;
