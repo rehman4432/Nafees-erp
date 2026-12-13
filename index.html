@@ -161,10 +161,16 @@ const party=document.getElementById('fParty').value; if(!party){ alert('Please S
 const mode=document.getElementById('fMode').value; let ref='';
 const debitCheck=parseFloat(document.getElementById('fDebit').value)||0;
 const creditCheck=parseFloat(document.getElementById('fCredit').value)||0;
+if(creditCheck>0){
 if(mode==='CASH'){ ref=document.getElementById('fPerson').value.trim(); if(!ref){ alert('Enter Receiver Name'); return; } }
 if(mode==='ONLINE'){ ref=document.getElementById('fTid').value.trim(); if(!ref){ alert('Enter TID'); return; } }
-if(mode==='CHEQUE'){ ref=document.getElementById('fChequeNo').value.trim(); if(!ref){ alert('Enter Cheque No'); return; } }const debit=debitCheck; const credit=creditCheck;
-const date=document.getElementById('fDate').value||new Date().toISOString().slice(0,10);
+if(mode==='CHEQUE'){ ref=document.getElementById('fChequeNo').value.trim(); if(!ref){ alert('Enter Cheque No'); return; } }
+} else {
+if(mode==='ONLINE'){ ref=document.getElementById('fTid').value.trim() || document.getElementById('fBill').value || '-'; }
+else if(mode==='CHEQUE'){ ref=document.getElementById('fChequeNo').value.trim() || document.getElementById('fBill').value || '-'; }
+else if(mode==='CASH'){ ref=document.getElementById('fPerson').value.trim() || document.getElementById('fBill').value || '-'; }
+else { ref=document.getElementById('fBill').value || '-'; }
+}const date=document.getElementById('fDate').value||new Date().toISOString().slice(0,10);
 isSaving = true;
 // --- DUPLICATE BLOCK ---
 let bVal=document.getElementById('fBill').value.trim();
@@ -207,31 +213,26 @@ function clearForm(){ ['fParty','fBill','fPerson','fTid','fChequeNo','fDebit','f
 function selectPartyFromList(name, type){ document.getElementById('filterParty').value=name; setTab(type); render(); }
 function clearFilter(){ document.getElementById('filterParty').value='ALL'; setTab('ALL'); render(); }
 function setTab(t){ currentTab=t; ['PAYABLE','RECEIVABLE','ALL'].forEach(x=>{ document.getElementById('tab'+x.charAt(0)+x.slice(1).toLowerCase()).className = t===x ? 'bg-[#0f2a44] text-white px-5 py-2 rounded-lg text-xs font-extrabold' : 'bg-white border px-5 py-2 rounded-lg text-xs font-extrabold'; }); render(); }
-function printSelectedParty(){
-  const sel=document.getElementById('filterParty').value;
-  const list=entries.filter(e=> sel==='ALL' || e.party===sel);
-  if(!list.length){ alert('No entries to print'); return; }
-  let totalCash=0, totalOnline=0, totalCheque=0, totalDebit=0, totalCredit=0;
-  list.forEach(e=>{
-    totalDebit+=Number(e.debit)||0; totalCredit+=Number(e.credit)||0;
-    let paid = (Number(e.credit)||0);
-    if(e.mode==='CASH') totalCash+=paid;
-    else if(e.mode==='ONLINE') totalOnline+=paid;
-    else if(e.mode==='CHEQUE') totalCheque+=paid;
-  });
-  let remaining = totalDebit - totalCredit;
-  let html='<div style="font-family:sans-serif;padding:20px">';
-  html+='<h2 style="text-align:center;margin:0">NAFEES FABRICS INTERNATIONAL</h2><p style="text-align:center">Party Ledger - '+sel+'</p><hr>';
-  html+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin:15px 0">';
-  html+='<div style="border:1px solid #ddd;padding:12px;flex:1"><b>CASH Payment</b><br>Rs '+totalCash.toLocaleString()+'</div>';
-  html+='<div style="border:1px solid #ddd;padding:12px;flex:1"><b>ONLINE Payment</b><br>Rs '+totalOnline.toLocaleString()+'</div>';
-  html+='<div style="border:1px solid #ddd;padding:12px;flex:1"><b>CHEQUE Payment</b><br>Rs '+totalCheque.toLocaleString()+'</div>';
-  html+='<div style="border:1px solid #000;padding:12px;flex:1;background:#fef3c7"><b>REMAINING</b><br>Rs '+remaining.toLocaleString()+'</div>';
-  html+='</div>';
-  html+='<p><b>Total Debit:</b> Rs '+totalDebit.toLocaleString()+' | <b>Total Credit / Paid:</b> Rs '+totalCredit.toLocaleString()+' | <b>Remaining:</b> Rs '+remaining.toLocaleString()+'</p>';
-  html+='<table border="1" style="width:100%;border-collapse:collapse;font-size:12px"><tr><th>Date</th><th>Party</th><th>Bill</th><th>Mode</th><th>Ref</th><th>Type</th><th>Debit</th><th>Credit</th></tr>';
-  list.forEach(e=>{ html+='<tr><td>'+(e.date||'-')+'</td><td>'+e.party+'</td><td>'+(e.bill||'-')+'</td><td>'+(e.mode||'-')+'</td><td>'+(e.ref||'-')+'</td><td>'+(e.type||'-')+'</td><td>'+e.debit+'</td><td>'+e.credit+'</td></tr>'; });
-html+='<tr style="background:#fef3c7;font-weight:800"><td colspan="5" style="text-align:right">TOTAL BALANCE</td><td><b>Rs '+totalDebit.toLocaleString()+'</b></td><td><b>Rs '+totalCredit.toLocaleString()+'</b></td><td><b>Rs '+remaining.toLocaleString()+'</b></td><td></td></tr></table><p style="margin-top:20px;text-align:center">--- End of Ledger ---</p></div>'; const w=window.open('','_blank'); w.document.write(html); w.document.close(); w.print();}
+async function printSelectedParty(){
+let party=selectedParty;
+let {data:list}=await supabaseClient.from('ledger').select('*').order('date',{ascending:false});
+if(party!=='ALL') list=list.filter(x=>x.party===party);
+let totalCash=list.filter(x=>x.mode==='CASH').reduce((a,b)=>a+(Number(b.credit)||0),0);
+let totalOnline=list.filter(x=>x.mode==='ONLINE').reduce((a,b)=>a+(Number(b.credit)||0),0);
+let totalCheque=list.filter(x=>x.mode==='CHEQUE').reduce((a,b)=>a+(Number(b.credit)||0),0);
+let totalDebit=list.reduce((a,b)=>a+(Number(b.debit)||0),0);
+let totalCredit=list.reduce((a,b)=>a+(Number(b.credit)||0),0);
+let remaining=totalDebit-totalCredit;
+let today=new Date().toLocaleDateString('en-GB');
+let html='<div style="font-family:Arial;padding:20px;max-width:900px;margin:auto;color:#0F172A">';
+html+='<div style="text-align:center;border-bottom:3px solid #C9A227;padding-bottom:12px"><h1 style="margin:0;font-size:26px;letter-spacing:1px">NAFEES FABRICS INTERNATIONAL</h1><p style="margin:6px 0 0;color:#64748B;font-size:13px">Party Ledger - '+(party==='ALL'?'All Parties':party)+' &nbsp; | &nbsp; Date: '+today+'</p></div>';
+html+='<div style="display:flex;gap:10px;margin:16px 0"><div style="flex:1;border:1px solid #E2E8F0;border-radius:10px;padding:12px"><b>CASH Payment</b><br>Rs '+totalCash.toLocaleString()+'</div><div style="flex:1;border:1px solid #E2E8F0;border-radius:10px;padding:12px"><b>ONLINE Payment</b><br>Rs '+totalOnline.toLocaleString()+'</div><div style="flex:1;border:1px solid #E2E8F0;border-radius:10px;padding:12px"><b>CHEQUE Payment</b><br>Rs '+totalCheque.toLocaleString()+'</div><div style="flex:1;background:#FEF3C7;border:1px solid #FDE68A;border-radius:10px;padding:12px"><b>REMAINING</b><br><b>Rs '+remaining.toLocaleString()+'</b></div></div>';
+html+='<p style="font-size:13px"><b>Total Debit:</b> Rs '+totalDebit.toLocaleString()+' &nbsp; | &nbsp; <b>Total Credit / Paid:</b> Rs '+totalCredit.toLocaleString()+' &nbsp; | &nbsp; <b>Remaining:</b> Rs '+remaining.toLocaleString()+'</p>';
+html+='<table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="background:#0A1E36;color:#fff"><th style="padding:10px;text-align:left">Date</th><th style="padding:10px;text-align:left">Bill</th><th style="padding:10px;text-align:left">Mode</th><th style="padding:10px;text-align:left">Ref</th><th style="padding:10px;text-align:left">Type</th><th style="padding:10px;text-align:right">Debit</th><th style="padding:10px;text-align:right">Credit</th><th style="padding:10px;text-align:right">Balance</th></tr>';
+list.forEach(x=>{ html+='<tr style="border-bottom:1px solid #E2E8F0"><td style="padding:9px">'+(x.date||'')+'</td><td style="padding:9px">'+(x.bill||'-')+'</td><td style="padding:9px">'+(x.mode||'')+'</td><td style="padding:9px">'+(x.ref_no||x.cheque_no||x.tid||'-')+'</td><td style="padding:9px">'+(x.type||'')+'</td><td style="padding:9px;text-align:right">'+Number(x.debit||0).toLocaleString()+'</td><td style="padding:9px;text-align:right">'+Number(x.credit||0).toLocaleString()+'</td><td style="padding:9px;text-align:right">'+(Number(x.credit||0)-Number(x.debit||0)).toLocaleString()+'</td></tr>'; });
+html+='<tr style="background:#FEF3C7;font-weight:800"><td colspan="5" style="padding:10px;text-align:right">TOTAL BALANCE</td><td style="padding:10px;text-align:right">Rs '+totalDebit.toLocaleString()+'</td><td style="padding:10px;text-align:right">Rs '+totalCredit.toLocaleString()+'</td><td style="padding:10px;text-align:right">Rs '+remaining.toLocaleString()+'</td></tr></table><p style="margin-top:20px;text-align:center;color:#64748B">--- End of Ledger ---</p></div>';
+const w=window.open('','_blank'); w.document.write(html); w.document.close(); w.print();
+}  
 function render(){
   let partySel=document.getElementById('fParty'); let savedParty=partySel.value; partySel.innerHTML='<option value="">-- Select Party --</option>'+parties.map(p=>`<option value="${p.name}">${p.name} - ${p.phone} (${p.type})</option>`).join(''); if(parties.find(p=>p.name===savedParty)) partySel.value=savedParty;
   let filter=document.getElementById('filterParty'); let cur=filter.value; filter.innerHTML='<option value="ALL">ALL PARTIES</option>'+parties.map(p=>`<option value="${p.name}">${p.name}</option>`).join(''); if(parties.find(p=>p.name===cur)) filter.value=cur;
