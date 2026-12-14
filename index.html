@@ -56,6 +56,11 @@ const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     </div>
     <div id="page-ledger" class="hidden">
       <div class="bg-white rounded-2xl p-5 shadow-sm no-print"><h2 class="text-[22px] font-black text-[#0f2a44]">LEDGER</h2><p class="text-slate-500 text-xs mt-1">NAFEES FABRICS INTERNATIONAL - ERP</p></div>
+      <div style="display:flex; gap:8px; align-items:center; margin:10px 0;" class="bg-white rounded-2xl p-5 shadow-sm no-print">
+<label>From: <input type="date" id="fromDate" class="border rounded-lg px-3 py-2"></label>
+<label>To: <input type="date" id="toDate" class="border rounded-lg px-3 py-2"></label>
+<button onclick="printByDate()" class="gold-btn px-4 py-2 rounded-lg text-xs font-extrabold">Print Report</button>
+</div>
       <div class="bg-white rounded-2xl p-5 shadow-sm mt-4 border-t-4 border-[#c9a227] no-print">
         <h3 class="font-extrabold text-[#0f2a44]">ADD NEW PARTY</h3><p class="text-xs text-slate-500 mt-1">Select Payable / Receivable and enter Previous Balance here.</p>
         <div class="grid md:grid-cols-4 gap-4 mt-4">
@@ -252,14 +257,28 @@ function render(){
   document.getElementById('receivableList').innerHTML=rEntries.map(([name,v])=>`<div class="flex justify-between items-center bg-emerald-50/50 p-3 rounded-xl border border-emerald-100"><div onclick="selectPartyFromList('${name}','RECEIVABLE')" class="cursor-pointer flex-1"><p class="font-bold text-[#0f2a44] text-sm">${name}</p><p class="text-[11px] text-slate-500">${v.phone||''} • Click To View</p></div><div class="text-right"><p class="font-extrabold text-emerald-600 text-sm">Rs ${v.bal.toLocaleString()}</p><button onclick="event.stopPropagation(); deleteParty('${name}')" class="text-[10px] bg-red-600 text-white px-2.5 py-1 rounded-lg font-bold mt-1">DELETE</button></div></div>`).join('');
   document.getElementById('countLabel').textContent=list.length; document.getElementById('totalDebit').textContent='Rs '+list.reduce((s,e)=>s+e.debit,0).toLocaleString(); document.getElementById('totalCredit').textContent='Rs '+list.reduce((s,e)=>s+e.credit,0).toLocaleString(); document.getElementById('emptyState').style.display=list.length?'none':'block';
 let tb=document.getElementById('ledgerBody'); 
-let sorted=[...list].reverse(); let run=0; let balMap={}; sorted.forEach(e=>{run+=(e.debit||0)-(e.credit||0); balMap[e.id]=run;}); 
-if(!tb){let tbl=document.querySelector('#page-ledger table'); if(tbl){tb=document.createElement('tbody'); tb.id='ledgerBody'; tbl.appendChild(tb);}} if(tb) tb.innerHTML=list.map(e=>`<tr class="border-t"><td class="px-3 py-3 whitespace-nowrap">${e.date||'-'}</td><td class="px-3 py-3"><p class="font-bold text-[#0f2a44]">${e.party}</p><p class="text-slate-400 text-xs">${e.phone||''}</p></td><td class="px-3 py-3 text-center">${e.bill||'-'}</td><td class="px-3 py-3 text-center"><span class="text-[11px] px-2 py-1 rounded-full bg-slate-100 font-bold">${e.mode||'-'}</span></td><td class="px-3 py-3 text-center text-xs font-bold">${e.ref||'-'}</td><td class="px-3 py-3 text-center"><span class="text-[11px] px-2.5 py-1 rounded-full font-bold ${e.type==='PAYABLE'?'bg-red-50 text-red-600':'bg-emerald-50 text-emerald-600'}">${e.type||'-'}</span></td><td class="px-3 py-3 text-right font-bold text-red-600">Rs ${e.debit.toLocaleString()}</td><td class="px-3 py-3 text-right font-bold text-emerald-600">Rs ${e.credit.toLocaleString()}</td><td class="px-3 py-3 text-center">${e.proof?`<a href="${e.proof}" target="_blank" class="text-blue-600 text-xs font-bold underline">View Proof</a>`:'-'}</td><td class="px-3 py-3 text-center font-extrabold">${balMap[e.id]>=0 ? '+ Rs '+balMap[e.id].toLocaleString() : '- Rs '+Math.abs(e.debit-e.credit).toLocaleString()}</td><td class="px-3 py-3 text-center">${currentRole==='boss'?'<span class="text-slate-400 text-xs">View Only</span>':`<button onclick="deleteSingleEntry(${e.id})" class="text-red-500 text-xs bg-red-50 px-3 py-1.5 rounded-lg font-bold">Delete</button>`}</td></tr>`).join('');  parties.forEach(p=>{ if(!byParty[p.name]) byParty[p.name]={total:0,paid:0,remaining:0,type:p.type}; });
+let sorted=[...list].sort((a,b)=> new Date(a.date)-new Date(b.date) || a.id-b.id); let run=0; let balMap={}; sorted.forEach(e=>{run+=(e.debit||0)-(e.credit||0); balMap[e.id]=run;});if(!tb){let tbl=document.querySelector('#page-ledger table'); if(tbl){tb=document.createElement('tbody'); tb.id='ledgerBody'; tbl.appendChild(tb);}} if(tb) tb.innerHTML=list.map(e=>`<tr class="border-t"><td class="px-3 py-3 whitespace-nowrap">${e.date||'-'}</td><td class="px-3 py-3"><p class="font-bold text-[#0f2a44]">${e.party}</p><p class="text-slate-400 text-xs">${e.phone||''}</p></td><td class="px-3 py-3 text-center">${e.bill||'-'}</td><td class="px-3 py-3 text-center"><span class="text-[11px] px-2 py-1 rounded-full bg-slate-100 font-bold">${e.mode||'-'}</span></td><td class="px-3 py-3 text-center text-xs font-bold">${e.ref||'-'}</td><td class="px-3 py-3 text-center"><span class="text-[11px] px-2.5 py-1 rounded-full font-bold ${e.type==='PAYABLE'?'bg-red-50 text-red-600':'bg-emerald-50 text-emerald-600'}">${e.type||'-'}</span></td><td class="px-3 py-3 text-right font-bold text-red-600">Rs ${e.debit.toLocaleString()}</td><td class="px-3 py-3 text-right font-bold text-emerald-600">Rs ${e.credit.toLocaleString()}</td><td class="px-3 py-3 text-center">${e.proof?`<a href="${e.proof}" target="_blank" class="text-blue-600 text-xs font-bold underline">View Proof</a>`:'-'}</td><td class="px-3 py-3 text-center font-extrabold">${balMap[e.id]>=0 ? '+ Rs '+balMap[e.id].toLocaleString() : '- Rs '+Math.abs(e.debit-e.credit).toLocaleString()}</td><td class="px-3 py-3 text-center">${currentRole==='boss'?'<span class="text-slate-400 text-xs">View Only</span>':`<button onclick="deleteSingleEntry(${e.id})" class="text-red-500 text-xs bg-red-50 px-3 py-1.5 rounded-lg font-bold">Delete</button>`}</td></tr>`).join('');  parties.forEach(p=>{ if(!byParty[p.name]) byParty[p.name]={total:0,paid:0,remaining:0,type:p.type}; });
 let byParty={}; list.forEach(e=>{ if(!byParty[e.party]) byParty[e.party]=[]; byParty[e.party].push(e); });
 let pList=Object.entries(byParty); document.getElementById('partyEmpty').style.display=pList.length?'none':'block';
   document.getElementById('partyBody').innerHTML=pList.map(([name,v])=>`<tr class="border-t"><td class="px-4 py-3 font-bold text-[#0f2a44]">${name}</td><td class="px-4 py-3 text-center"><span class="text-[11px] px-2 py-1 rounded-full font-bold ${v.type==='PAYABLE'?'bg-red-50 text-red-600':'bg-emerald-50 text-emerald-600'}">${v.type}</span></td><td class="px-4 py-3 text-center">Rs ${v.total.toLocaleString()}</td><td class="px-4 py-3 text-center text-emerald-600 font-bold">Rs ${v.paid.toLocaleString()}</td><td class="px-4 py-3 text-center font-bold">Rs ${v.remaining.toLocaleString()}</td><td class="px-4 py-3 text-center"><span class="text-[11px] px-3 py-1 rounded-full font-bold ${v.remaining===0?'bg-emerald-50 text-emerald-600':'bg-red-50 text-red-600'}">${v.remaining===0?'PAID':'PENDING'}</span></td></tr>`).join('');
 }
 let savedLogin=localStorage.getItem('nafees_login'); if(savedLogin){ currentRole=savedLogin; showApp(savedLogin==='boss'?'Boss - View Only':'Manager'); }
 document.getElementById('password')?.addEventListener('keydown',e=>{ if(e.key==='Enter') login(); });
+function printByDate(){
+  let from = document.getElementById('fromDate').value;
+  let to = document.getElementById('toDate').value;
+  if(!from || !to){ alert('Please select both dates'); return; }
+  let filtered = ledger.filter(l => l.date >= from && l.date <= to);
+  if(filtered.length==0){ alert('No entries found in this date range'); return; }
+  let w = window.open('', '_blank');
+  let html = '<h1>NAFEES FABRICS INTERNATIONAL</h1><h3>Date: ' + from + ' to ' + to + '</h3>';
+  filtered.forEach(l=>{
+    html += l.date + ' - ' + l.party + ' - Bill: ' + l.bill + ' - Debit: ' + l.debit + ' - Credit: ' + l.credit + ' - ' + (l.details||'') + '<br>';
+  });
+  w.document.write(html);
+  w.document.close();
+  w.print();
+}
 </script>
 </body>
 </html>
