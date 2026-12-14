@@ -267,11 +267,15 @@ document.getElementById('password')?.addEventListener('keydown',e=>{ if(e.key===
 function printByDate(){
   let from = document.getElementById('fromDate').value;
   let to = document.getElementById('toDate').value;
+  let party = document.getElementById('partyFilter').value;
   if(!from || !to){ alert('Please select both dates'); return; }
   let filtered = ledger.filter(l => l.date >= from && l.date <= to);
-  if(filtered.length==0){ alert('No entries found in this date range'); return; }
+  if(party && party !== 'ALL' && party !== ''){
+    filtered = filtered.filter(l => l.party === party);
+  }
+  if(filtered.length==0){ alert('No entries found'); return; }
   let w = window.open('', '_blank');
-  let html = '<h1>NAFEES FABRICS INTERNATIONAL</h1><h3>Date: ' + from + ' to ' + to + '</h3>';
+  let html = '<h1>NAFEES FABRICS INTERNATIONAL</h1><h3>Party: ' + (party === 'ALL' ? 'All Parties' : party) + ' | Date: ' + from + ' to ' + to + '</h3>';
   filtered.forEach(l=>{
     html += l.date + ' - ' + l.party + ' - Bill: ' + l.bill + ' - Debit: ' + l.debit + ' - Credit: ' + l.credit + ' - ' + (l.details||'') + '<br>';
   });
