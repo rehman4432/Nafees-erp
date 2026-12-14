@@ -218,7 +218,7 @@ function selectPartyFromList(name, type){ document.getElementById('filterParty')
 function clearFilter(){ document.getElementById('filterParty').value='ALL'; setTab('ALL'); render(); }
 function setTab(t){ currentTab=t; ['PAYABLE','RECEIVABLE','ALL'].forEach(x=>{ document.getElementById('tab'+x.charAt(0)+x.slice(1).toLowerCase()).className = t===x ? 'bg-[#0f2a44] text-white px-5 py-2 rounded-lg text-xs font-extrabold' : 'bg-white border px-5 py-2 rounded-lg text-xs font-extrabold'; }); render(); }
 async function printSelectedParty(){
-let party=document.getElementById('partyFilter') ? document.getElementById('partyFilter').value : 'ALL';let {data:list}=await supabaseClient.from('ledger').select('*').order('date',{ascending:false});
+let party=document.getElementById('filterParty') ? document.getElementById('filterParty').value : 'ALL';let {data:list}=await supabaseClient.from('ledger').select('*').order('date',{ascending:false});
 if(party!=='ALL') list=list.filter(x=>x.party===party);
 let totalCash=list.filter(x=>x.mode==='CASH').reduce((a,b)=>a+(Number(b.credit)||0),0);
 let totalOnline=list.filter(x=>x.mode==='ONLINE').reduce((a,b)=>a+(Number(b.credit)||0),0);
@@ -267,7 +267,7 @@ document.getElementById('password')?.addEventListener('keydown',e=>{ if(e.key===
 function printByDate(){
   let from = document.getElementById('fromDate').value;
   let to = document.getElementById('toDate').value;
-  let party = document.getElementById('partyFilter').value;
+  let party = document.getElementById('filterParty').value;
   if(!from || !to){ alert('Please select both dates'); return; }
   let filtered = ledger.filter(l => l.date >= from && l.date <= to);
   if(party && party !== 'ALL' && party !== ''){
