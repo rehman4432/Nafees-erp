@@ -272,7 +272,7 @@ function printByDate(){
   let filtered = ledger.filter(l => l.date >= from && l.date <= to);
   if(party && party !== 'ALL' && party !== ''){
     filtered = filtered.filter(l => l.party === party);
-  }
+  }filtered.sort((a,b)=> new Date(a.date) - new Date(b.date));
   if(filtered.length==0){ alert('No entries found'); return; }
   let w = window.open('', '_blank');
   let html = '<h1>NAFEES FABRICS INTERNATIONAL</h1><h3>Party: ' + (party === 'ALL' ? 'All Parties' : party) + ' | Date: ' + from + ' to ' + to + '</h3>';
