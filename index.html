@@ -57,10 +57,6 @@ const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     </div>
     <div id="page-ledger" class="hidden">
       <div class="bg-white rounded-2xl p-5 shadow-sm no-print"><h2 class="text-[22px] font-black text-[#0f2a44]">LEDGER</h2><p class="text-slate-500 text-xs mt-1">NAFEES FABRICS INTERNATIONAL - ERP</p></div>
-      <div style="display:flex; gap:8px; align-items:center; margin:10px 0;" class="bg-white rounded-2xl p-5 shadow-sm no-print">
-<label>From: <input type="date" id="fromDate" class="border rounded-lg px-3 py-2"></label>
-<label>To: <input type="date" id="toDate" class="border rounded-lg px-3 py-2"></label>
-</div>
       <div class="bg-white rounded-2xl p-5 shadow-sm mt-4 border-t-4 border-[#c9a227] no-print">
         <h3 class="font-extrabold text-[#0f2a44]">ADD NEW PARTY</h3><p class="text-xs text-slate-500 mt-1">Select Payable / Receivable and enter Previous Balance here.</p>
         <div class="grid md:grid-cols-4 gap-4 mt-4">
@@ -91,9 +87,6 @@ const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
           <div id="fieldCheque" class="hidden"><label>CHEQUE NUMBER *</label><input id="fChequeNo" class="w-full border rounded-lg px-3 py-2.5 mt-1 text-sm bg-slate-50" placeholder="e.g. CHQ-001"></div>
 <div><label>TYPE</label><select id="fType" onchange="onTypeChange()" class="w-full border rounded-lg px-3 py-2.5 mt-1 text-sm bg-slate-50"><option value="PAYABLE">PAYABLE</option><option value="RECEIVABLE">RECEIVABLE</option></select></div>          <div><label>DEBIT</label><input id="fDebit" type="number" class="w-full border rounded-lg px-3 py-2.5 mt-1 text-sm bg-slate-50" placeholder="0"></div>
           <div><label>CREDIT</label><input id="fCredit" type="number" class="w-full border rounded-lg px-3 py-2.5 mt-1 text-sm bg-slate-50" placeholder="0"></div>
-          <div><label>DUE DATE</label><input id="fDue" type="date" class="w-full border rounded-lg px-3 py-2.5 mt-1 text-sm bg-slate-50"></div>
-          <div><label>REMINDER DATE</label><input id="fReminder" type="date" class="w-full border rounded-lg px-3 py-2.5 mt-1 text-sm bg-slate-50"></div>
-          <div><label>DETAILS</label><input id="fDetails" class="w-full border rounded-lg px-3 py-2.5 mt-1 text-sm bg-slate-50" placeholder="YARN / DYEING / SIZING"></div>
           <div><label>PROOF - SLIP / SCREENSHOT</label><input id="fProof" type="file" accept="image/*" onchange="previewProof(event)" class="w-full border rounded-lg px-3 py-2 text-sm bg-slate-50"><img id="proofPreview" class="hidden w-full h-[80px] object-cover rounded-lg mt-2"></div>
         </div>
         <div class="flex gap-3 mt-5 flex-wrap"><button onclick="saveEntry()" class="bg-[#0f2a44] text-white px-5 py-2.5 rounded-lg text-xs font-extrabold">SAVE IN LEDGER</button><button onclick="clearForm()" class="bg-slate-100 px-4 py-2.5 rounded-lg text-xs font-bold">CLEAR</button></div>
