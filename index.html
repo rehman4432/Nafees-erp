@@ -74,6 +74,23 @@ const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
         <div class="bg-white rounded-2xl shadow-sm overflow-hidden border-t-4 border-red-500"><div class="p-4 flex justify-between items-center bg-red-50"><div><h3 class="font-extrabold text-[#0f2a44]">PAYABLE PARTIES</h3><p class="text-[11px] text-slate-500">We Have To Pay To These Parties</p></div><span id="payableCountBadge" class="bg-red-500 text-white text-xs font-bold px-3 py-1 rounded-full">0 Parties</span></div><div class="p-3"><div id="payableList" class="space-y-2"></div><p id="payableEmpty" class="text-center text-slate-400 text-sm py-4">No Payable Party Yet</p></div><div class="bg-slate-50 p-3 flex justify-between text-sm font-extrabold"><span>Total Payable</span><span id="payableTotalBox" class="text-red-600">Rs 0</span></div></div>
         <div class="bg-white rounded-2xl shadow-sm overflow-hidden border-t-4 border-emerald-500"><div class="p-4 flex justify-between items-center bg-emerald-50"><div><h3 class="font-extrabold text-[#0f2a44]">RECEIVABLE PARTIES</h3><p class="text-[11px] text-slate-500">We Have To Receive From These Parties</p></div><span id="receivableCountBadge" class="bg-emerald-500 text-white text-xs font-bold px-3 py-1 rounded-full">0 Parties</span></div><div class="p-3"><div id="receivableList" class="space-y-2"></div><p id="receivableEmpty" class="text-center text-slate-400 text-sm py-4">No Receivable Party Yet</p></div><div class="bg-slate-50 p-3 flex justify-between text-sm font-extrabold"><span>Total Receivable</span><span id="receivableTotalBox" class="text-emerald-600">Rs 0</span></div></div>
       </div>
+<div class="bg-white rounded-2xl p-5 shadow-sm mt-4 no-print">
+<button onclick="openBill()" class="w-full bg-[#0f2a44] text-white font-bold py-3 rounded-lg">+ Create Bill</button>
+<div id="billBox" class="hidden mt-4">
+<div class="grid md:grid-cols-3 gap-4">
+<div><label>PARTY *</label><select id="bParty" class="w-full border rounded-lg px-3 py-2.5 mt-1 text-sm bg-slate-50"></select></div>
+<div><label>DATE</label><input id="bDate" type="date" class="w-full border rounded-lg px-3 py-2.5 mt-1 text-sm bg-slate-50"></div>
+<div><label>BILL NO</label><input id="bNo" readonly class="w-full border rounded-lg px-3 py-2.5 mt-1 text-sm bg-slate-100"></div>
+</div>
+<div class="overflow-x-auto mt-4"><table class="w-full text-sm">
+<thead><tr class="bg-slate-100"><th class="p-2 text-left">Sr No</th><th class="p-2 text-left">Quality</th><th class="p-2 text-left">Thaan</th><th class="p-2 text-left">Rate</th><th class="p-2 text-left">Qty Meter</th><th class="p-2 text-left">Amount</th><th></th></tr></thead>
+<tbody id="bRows"></tbody>
+<tfoot><tr class="font-bold border-t"><td colspan="4" class="p-2 text-right">Total</td><td class="p-2" id="bQtyTotal">0</td><td class="p-2" id="bAmtTotal">0</td><td></td></tr></tfoot>
+</table></div>
+<button onclick="addBillRow()" class="mt-3 bg-emerald-600 text-white font-bold px-4 py-2 rounded-lg">+ Add Item</button>
+<button onclick="saveBill()" class="mt-3 bg-[#0f2a44] text-white font-bold px-4 py-2 rounded-lg">Save Bill</button>
+</div>
+</div>
       <div class="bg-white rounded-2xl p-5 shadow-sm mt-4 no-print" id="entryFormBox">
         <h3 class="font-bold text-[#0f2a44] text-[15px]">Ledger Entry - Single Entry (No Double Entry)</h3>
         <div class="grid md:grid-cols-4 gap-4 mt-4">
@@ -171,6 +188,36 @@ if(document.getElementById('fChequeNo')) document.getElementById('fChequeNo').va
 document.getElementById('fMode').dispatchEvent(new Event('change'));
 window.scrollTo({top:0,behavior:'smooth'});
 alert('Edit Mode: Change karke Save Entry dabao');
+}
+async function openBill(){
+let box=document.getElementById('billBox');
+box.classList.toggle('hidden');
+if(box.classList.contains('hidden')) return;
+document.getElementById('bParty').innerHTML=document.getElementById('fParty').innerHTML;
+document.getElementById('bDate').value=new Date().toISOString().slice(0,10);
+let {data}=await supabaseClient.from('ledger').select('bill');
+let max=0; if(data) data.forEach(x=>{ let n=parseInt(x.bill); if(!isNaN(n)&&n>max) max=n; });
+document.getElementById('bNo').value=max+1;
+if(!document.getElementById('bRows').children.length){ addBillRow(); addBillRow(); addBillRow(); }
+}
+function addBillRow(){
+let tr=document.createElement('tr');
+tr.innerHTML='<td class="p-1 bSr"></td><td class="p-1"><input class="bQuality w-full border rounded px-2 py-2" placeholder="Quality"></td><td class="p-1"><input type="number" class="bThaan w-20 border rounded px-2 py-2" oninput="calcBill()"></td><td class="p-1"><input type="number" class="bRate w-24 border rounded px-2 py-2" oninput="calcBill()"></td><td class="p-1"><input type="number" class="bQty w-24 border rounded px-2 py-2" oninput="calcBill()"></td><td class="p-1"><input readonly class="bAmt w-28 border rounded px-2 py-2 bg-slate-100"></td><td class="p-1"><button onclick="this.closest(\'tr\').remove();calcBill()" class="text-red-500 font-bold">X</button></td>';
+document.getElementById('bRows').appendChild(tr); calcBill();
+}
+function calcBill(){
+let q=0,a=0;
+document.querySelectorAll('#bRows tr').forEach((tr,i)=>{
+tr.querySelector('.bSr').textContent=i+1;
+let rate=parseFloat(tr.querySelector('.bRate').value)||0;
+let qty=parseFloat(tr.querySelector('.bQty').value)||0;
+let amt=rate*qty;
+tr.querySelector('.bAmt').value=amt?amt.toLocaleString():'';
+q+=qty; a+=amt;
+});
+document.getElementById('bQtyTotal').textContent=q.toLocaleString();
+document.getElementById('bAmtTotal').textContent=a.toLocaleString();
+return {qty:q,amt:a};
 }
 async function saveEntry(){
 if(isSaving) return;
