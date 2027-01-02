@@ -358,12 +358,17 @@ async function writeDriveFile(fileName, content, folderKey = 'ledger'){
     let {data:list} = await supabaseClient.from('ledger').select('*').eq('party', partyName).order('date',{ascending:true});
     if(!list) list = [];
     let bal = 0, totalDebit = 0, totalCredit = 0;
+    let cash = 0, online = 0, cheque = 0;
     let csv = 'NAFEES FABRICS INTERNATIONAL\nParty:,' + partyName + '\n\nDate,Bill,Mode,Ref,Type,Debit,Credit,Balance,Details\n';
     let rows = [];
     list.forEach(x=>{
       bal += (Number(x.debit)||0) - (Number(x.credit)||0);
       totalDebit += Number(x.debit)||0;
       totalCredit += Number(x.credit)||0;
+      let m = String(x.mode||'').toLowerCase();
+      if(m.includes('cash')) cash += Number(x.credit)||0;
+      if(m.includes('online') || m.includes('bank')) online += Number(x.credit)||0;
+      if(m.includes('cheque') || m.includes('check')) cheque += Number(x.credit)||0;
       csv += [x.date, x.bill||'-', x.mode||'-', x.ref_no||'-', x.type||'-', x.debit||0, x.credit||0, bal, (x.details||'').replaceAll(',',' ')].join(',') + '\n';
       rows.push([x.date||'-', x.bill||'-', x.mode||'-', x.ref_no||'-', x.type||'-', Number(x.debit||0).toLocaleString(), Number(x.credit||0).toLocaleString(), bal.toLocaleString()]);
     });
@@ -372,20 +377,50 @@ async function writeDriveFile(fileName, content, folderKey = 'ledger'){
     await writeDriveFile(safeName + '.csv', csv);
     const { jsPDF } = window.jspdf;
     let doc = new jsPDF();
-    doc.setFontSize(16); doc.text('NAFEES FABRICS INTERNATIONAL', 105, 15, {align:'center'});
-    doc.setFontSize(11); doc.text('Party Ledger: ' + partyName, 105, 22, {align:'center'});
+    doc.setFontSize(16); doc.setFont(undefined,'bold');
+    doc.text('NAFEES FABRICS INTERNATIONAL', 105, 15, {align:'center'});
+    doc.setFontSize(11); doc.setFont(undefined,'normal');
+    doc.text('Party Ledger: ' + partyName, 105, 22, {align:'center'});
     doc.text('Date: ' + new Date().toLocaleDateString('en-GB'), 105, 28, {align:'center'});
-    let y = 38;
-    doc.setFontSize(9);
-    doc.text('Date        Bill        Mode      Ref           Type            Debit         Credit        Balance', 10, y);
-    y += 4; doc.line(10, y, 200, y); y += 6;
-    rows.forEach(r=>{
-      if(y > 280){ doc.addPage(); y = 15; }
-      doc.text(r.join('    '), 10, y);
-      y += 6;
+    let boxes = [['CASH RECEIVED', cash], ['ONLINE RECEIVED', online], ['CHEQUE RECEIVED', cheque], ['REMAINING', bal]];
+    let bx = 10;
+    boxes.forEach(b=>{
+      doc.setFillColor(17,17,17); doc.rect(bx, 33, 45, 16, 'F');
+      doc.setTextColor(255,255,255); doc.setFontSize(8);
+      doc.text(b[0], bx+22.5, 39, {align:'center'});
+      doc.setFontSize(12); doc.setFont(undefined,'bold');
+      doc.text('Rs ' + Number(b[1]).toLocaleString(), bx+22.5, 46, {align:'center'});
+      doc.setFont(undefined,'normal'); doc.setTextColor(0,0,0);
+      bx += 48.3;
     });
-    y += 2; doc.line(10, y, 200, y); y += 7;
-    doc.setFontSize(11);
+    let cols = [22,18,24,24,28,25,25,24];
+    let heads = ['Date','Bill','Mode','Ref','Type','Debit','Credit','Balance'];
+    let y = 55;
+    function drawHead(){
+      doc.setFillColor(17,17,17); doc.rect(10, y-5, 190, 8, 'F');
+      doc.setTextColor(255,255,255); doc.setFontSize(9); doc.setFont(undefined,'bold');
+      let x = 10;
+      heads.forEach((h,i)=>{ doc.text(h, x+2, y); x += cols[i]; });
+      doc.setTextColor(0,0,0); doc.setFont(undefined,'normal');
+      y += 7;
+    }
+    drawHead();
+    doc.setFontSize(9);
+    rows.forEach((r,ri)=>{
+      if(y > 275){ doc.addPage(); y = 15; drawHead(); doc.setFontSize(9); }
+      if(ri % 2 == 1){ doc.setFillColor(245,245,245); doc.rect(10, y-5, 190, 7, 'F'); }
+      let x = 10;
+      r.forEach((c,i)=>{
+        let t = String(c);
+        if(t.length > 14) t = t.slice(0,14);
+        if(i >= 5) doc.text(t, x+cols[i]-2, y, {align:'right'});
+        else doc.text(t, x+2, y);
+        x += cols[i];
+      });
+      y += 7;
+    });
+    y += 2; doc.line(10, y, 200, y); y += 8;
+    doc.setFontSize(11); doc.setFont(undefined,'bold');
     doc.text('Total Debit: Rs ' + totalDebit.toLocaleString(), 10, y); y += 7;
     doc.text('Total Credit: Rs ' + totalCredit.toLocaleString(), 10, y); y += 7;
     doc.text('Remaining Balance: Rs ' + bal.toLocaleString(), 10, y);
@@ -445,6 +480,39 @@ let b=window._prevRows[i];
 let w=window.open('','_blank');
 w.document.write('<h2 style="text-align:center">NAFEES FABRICS INTERNATIONAL</h2><p><b>Bill No:</b> '+b.bill+'<br><b>Date:</b> '+(b.date||'')+'<br><b>Party:</b> '+b.party+'</p><hr><p>'+String(b.details||'').split(' ; ').join('<br>')+'</p><hr><h3>Total Amount: '+Number(b.debit||0).toLocaleString()+'</h3>');
 w.document.close();w.print();
+}
+function buildOriginalBill(b){
+let rows='';let totQty=0;let sr=1;
+String(b.details||'').split(' ; ').forEach(d=>{
+let p=d.split(' | ');
+if(p.length<5)return;
+let quality=p[0];
+let thaan=p[1].replace('Thaan ','');
+let rate=p[2].replace('Rate ','');
+let qty=parseFloat(p[3].replace('Qty ',''))||0;
+let amt=p[4].replace('Amount ','');
+totQty+=qty;
+rows+='<tr><td style="padding:9px;border:1px solid #111;text-align:center">'+(sr++)+'</td><td style="padding:9px;border:1px solid #111">'+quality+'</td><td style="padding:9px;border:1px solid #111;text-align:center">'+thaan+'</td><td style="padding:9px;border:1px solid #111;text-align:center">'+rate+'</td><td style="padding:9px;border:1px solid #111;text-align:center">'+qty+'</td><td style="padding:9px;border:1px solid #111;text-align:right">'+Number(amt||0).toLocaleString()+'</td></tr>';
+});
+let logo=location.href.substring(0,location.href.lastIndexOf('/')+1)+'logo.png';
+return '<div style="background:#fff;border:3px double #111;border-radius:18px;padding:28px;max-width:980px;margin:auto;font-family:Georgia,serif;color:#111">'
++'<div style="text-align:center"><img src="'+logo+'" style="height:74px" onerror="this.outerHTML=\'<div style=&quot;font-size:42px;line-height:1&quot;>♛<br><b><i>NF</i></b></div>\'"><div style="font-size:34px;letter-spacing:2px">NAFEES FABRICS</div><div style="letter-spacing:10px;font-size:15px">INTERNATIONAL</div><div style="margin-top:6px;font-size:16px">— ◆ —&nbsp; Gole Chiniot, Katchery Bazar, Faisalabad &nbsp;— ◆ —</div></div>'
++'<div style="display:flex;justify-content:space-between;gap:16px;margin-top:18px;flex-wrap:wrap"><div style="border:1px solid #111;padding:10px 14px;flex:1;min-width:280px;font-size:20px"><b>Party Name:</b> '+b.party+'</div><table style="border-collapse:collapse;border:1px solid #111"><tr><td style="border:1px solid #111;padding:7px 12px"><b>Bill No:</b></td><td style="border:1px solid #111;padding:7px 12px">'+b.bill+'</td></tr><tr><td style="border:1px solid #111;padding:7px 12px"><b>Date:</b></td><td style="border:1px solid #111;padding:7px 12px">'+(b.date||'')+'</td></tr></table></div>'
++'<table style="width:100%;border-collapse:collapse;margin-top:16px;border:1px solid #111"><thead><tr style="background:#111;color:#fff"><th style="padding:9px;border:1px solid #111">Sr No</th><th style="padding:9px;border:1px solid #111">Quality</th><th style="padding:9px;border:1px solid #111">Thaan</th><th style="padding:9px;border:1px solid #111">Rate</th><th style="padding:9px;border:1px solid #111">Qty Meter</th><th style="padding:9px;border:1px solid #111">Amount</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr style="background:#eee;font-weight:bold"><td colspan="4" style="padding:9px;border:1px solid #111;text-align:right"><i>Total</i></td><td style="padding:9px;border:1px solid #111;text-align:center">'+totQty+'</td><td style="padding:9px;border:1px solid #111;text-align:right">'+Number(b.debit||0).toLocaleString()+'</td></tr></tfoot></table>'
++'<p style="margin-top:22px"><b>Note:</b><br><i>Material once sold will not be taken back.</i></p><div style="text-align:right;margin-top:44px"><span style="border-top:1px solid #111;padding:4px 54px 0">Signature</span></div><div style="text-align:center;border-top:1px solid #111;margin-top:26px;padding-top:8px;letter-spacing:3px;font-size:11px">♛<br>NAFEES FABRICS INTERNATIONAL • QUALITY FABRICS • TRUSTED SERVICE</div></div>';
+}
+function viewPrevBill(i){
+let b=window._prevRows[i];
+let w=window.open('','_blank');
+w.document.write(buildOriginalBill(b));
+w.document.close();
+}
+function printPrevBill(i){
+let b=window._prevRows[i];
+let w=window.open('','_blank');
+w.document.write(buildOriginalBill(b));
+w.document.close();
+setTimeout(()=>w.print(),500);
 }
 document.getElementById('bDate').value=new Date().toISOString().slice(0,10);addBillRow();addBillRow();addBillRow();
 </script>
