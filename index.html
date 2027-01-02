@@ -318,22 +318,44 @@ function printByDate(){
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 let driveFolder = null;
+function idbOpen(){return new Promise((res,rej)=>{let r=indexedDB.open('nafeesERP',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function idbSet(k,v){let db=await idbOpen();return new Promise((res,rej)=>{let tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});}
+async function idbGet(k){let db=await idbOpen();return new Promise((res,rej)=>{let q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
+async function restoreDriveFolder(){try{let h=await idbGet('driveFolder');if(!h)return;let p=await h.queryPermission({mode:'readwrite'});let el=document.getElementById('driveStatus');if(p==='granted'){driveFolder=h;if(el)el.textContent='Drive: '+h.name+' Auto Save ON';}else if(el){el.textContent='Drive: '+h.name+' (Select dabao, allow karo)';}}catch(e){}}
+window.addEventListener('load',restoreDriveFolder);
 async function selectDriveFolder(){
   if(!window.showDirectoryPicker){ alert('Please Open This Software In Google Chrome'); return; }
   try{
-    driveFolder = await window.showDirectoryPicker();
-    document.getElementById('driveStatus').textContent = 'Drive: ' + driveFolder.name + ' ✅ Auto Save ON';
+    let saved = await idbGet('driveFolder');
+    if(saved && saved.name === 'Nafees Fabrics ERP Data'){
+      let p = await saved.requestPermission({mode:'readwrite'});
+      if(p === 'granted'){ driveFolder = saved; }
+    }
+    if(!driveFolder){
+      driveFolder = await window.showDirectoryPicker();
+      await idbSet('driveFolder', driveFolder);
+    }
+    document.getElementById('driveStatus').textContent = 'Drive: ' + driveFolder.name + ' Auto Save ON';
     alert('Drive Folder Selected! Every Entry Will Now Save Automatically');
     for(let p of parties){ await autoDriveSave(p.name); }
   }catch(e){ alert('Folder Not Selected'); }
-}
-async function writeDriveFile(fileName, content){
-  let fileHandle = await driveFolder.getFileHandle(fileName, {create:true});
+}const DRIVE_FOLDERS = {
+  ledger: 'Nafees Fabrics Ledger',
+  yarn: 'Nafees Fabrics Yarn Stock',
+  beam: 'Nafees Fabrics Beem Stock',
+  sizing: 'Nafees Fabrics Sizing Report'
+};
+async function writeDriveFile(fileName, content, folderKey = 'ledger'){
+  if(!driveFolder) throw new Error('Folder Not Selected');
+  let folderName = DRIVE_FOLDERS[folderKey] || folderKey;
+  let folder;
+  try{ folder = await driveFolder.getDirectoryHandle(folderName); }
+  catch(e){ folder = await driveFolder.getDirectoryHandle(folderName, {create:true}); }
+  let fileHandle = await folder.getFileHandle(fileName, {create:true});
   let writable = await fileHandle.createWritable();
   await writable.write(content);
   await writable.close();
-}
-async function autoDriveSave(partyName){
+}async function autoDriveSave(partyName){
   if(!driveFolder || !partyName) return;
   try{
     let {data:list} = await supabaseClient.from('ledger').select('*').eq('party', partyName).order('date',{ascending:true});
